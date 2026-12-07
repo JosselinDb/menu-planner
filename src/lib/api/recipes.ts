@@ -1,6 +1,6 @@
 import { supabase } from '../supabase'
 import { deleteRecipeImageByUrl, uploadRecipeImage } from './storage'
-import { findOrCreateIngredient } from './ingredients'
+import { deleteUnusedIngredients, findOrCreateIngredient } from './ingredients'
 import {
   normalizeIngredientCategory,
   type Recipe,
@@ -98,12 +98,28 @@ export async function updateRecipe(
     updates.image_url = await uploadRecipeImage(id, image.file)
   }
 
+  const previousIngredientIds = await ingredientIdsForRecipe(id)
+
   const { error: recipeError } = await supabase.from('recipes').update(updates).eq('id', id)
   if (recipeError) throw recipeError
 
-  await supabase.from('recipe_ingredients').delete().eq('recipe_id', id)
-  await supabase.from('recipe_instructions').delete().eq('recipe_id', id)
-  await saveRecipeRelations(id, form)
+  const { error: ingredientsError } = await supabase
+    .from('recipe_ingredients')
+    .delete()
+    .eq('recipe_id', id)
+  if (ingredientsError) throw ingredientsError
+
+  const { error: instructionsError } = await supabase
+    .from('recipe_instructions')
+    .delete()
+    .eq('recipe_id', id)
+  if (instructionsError) throw instructionsError
+
+  try {
+    await saveRecipeRelations(id, form)
+  } finally {
+    await deleteUnusedIngredients(previousIngredientIds)
+  }
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
@@ -119,8 +135,22 @@ export async function deleteRecipe(id: string): Promise<void> {
     await deleteRecipeImageByUrl(data.image_url)
   }
 
+  const previousIngredientIds = await ingredientIdsForRecipe(id)
+
   const { error } = await supabase.from('recipes').delete().eq('id', id)
   if (error) throw error
+
+  await deleteUnusedIngredients(previousIngredientIds)
+}
+
+async function ingredientIdsForRecipe(recipeId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('recipe_ingredients')
+    .select('ingredient_id')
+    .eq('recipe_id', recipeId)
+
+  if (error) throw error
+  return [...new Set((data ?? []).map((row) => row.ingredient_id as string))]
 }
 
 async function saveRecipeRelations(recipeId: string, form: RecipeFormData): Promise<void> {

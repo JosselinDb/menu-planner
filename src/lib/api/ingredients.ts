@@ -72,6 +72,36 @@ export async function updateIngredient(
   return data as Ingredient
 }
 
+export async function deleteUnusedIngredients(ids: string[]): Promise<void> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return
+
+  const { data: stillUsed, error: usedError } = await supabase
+    .from('recipe_ingredients')
+    .select('ingredient_id')
+    .in('ingredient_id', unique)
+
+  if (usedError) throw usedError
+
+  const used = new Set((stillUsed ?? []).map((row) => row.ingredient_id as string))
+  const unused = unique.filter((id) => !used.has(id))
+  if (unused.length === 0) return
+
+  const { data: onList, error: listError } = await supabase
+    .from('shopping_list_items')
+    .select('ingredient_id')
+    .in('ingredient_id', unused)
+
+  if (listError) throw listError
+
+  const listed = new Set((onList ?? []).map((row) => row.ingredient_id as string))
+  const removable = unused.filter((id) => !listed.has(id))
+  if (removable.length === 0) return
+
+  const { error } = await supabase.from('ingredients').delete().in('id', removable)
+  if (error) throw error
+}
+
 export async function searchIngredients(query: string): Promise<Ingredient[]> {
   const { data, error } = await supabase
     .from('ingredients')
