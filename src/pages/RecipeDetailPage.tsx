@@ -14,7 +14,11 @@ import {
   formatDuration,
   formatQuantity,
   groupBySection,
+  ingredientCategoryLabel,
+  ingredientCategoryOrder,
+  normalizeIngredientCategory,
   scaleQuantity,
+  type RecipeIngredient,
   type RecipeWithDetails,
 } from '../lib/types'
 
@@ -127,19 +131,26 @@ export function RecipeDetailPage() {
                 {groupBySection(recipe.recipe_ingredients).map((group) => (
                   <div key={`${group.section}-${group.start}`}>
                     {group.section && <h3 className="ingredient-section-title">{group.section}</h3>}
-                    <ul className="ingredient-list">
-                      {group.items.map((ri) => (
-                        <li key={ri.id}>
-                          <span>{ri.ingredient?.name ?? 'Unknown'}</span>
-                          <span className="quantity">
-                            {formatQuantity(
-                              scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),
-                              ri.quantity_unit,
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    {groupByCategory(group.items).map((categoryGroup) => (
+                      <div key={categoryGroup.category}>
+                        <h4 className="ingredient-category-title">
+                          {ingredientCategoryLabel(categoryGroup.category)}
+                        </h4>
+                        <ul className="ingredient-list">
+                          {categoryGroup.items.map((ri) => (
+                            <li key={ri.id}>
+                              <span>{ri.ingredient?.name ?? 'Unknown'}</span>
+                              <span className="quantity">
+                                {formatQuantity(
+                                  scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),
+                                  ri.quantity_unit,
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -161,4 +172,23 @@ export function RecipeDetailPage() {
       )}
     </Layout>
   )
+}
+
+function groupByCategory(items: RecipeIngredient[]) {
+  const sorted = [...items].sort((a, b) => {
+    const byCategory =
+      ingredientCategoryOrder(a.ingredient?.category ?? 'other') -
+      ingredientCategoryOrder(b.ingredient?.category ?? 'other')
+    if (byCategory !== 0) return byCategory
+    return (a.ingredient?.name ?? '').localeCompare(b.ingredient?.name ?? '', 'fr')
+  })
+
+  const groups: { category: string; items: RecipeIngredient[] }[] = []
+  for (const item of sorted) {
+    const category = normalizeIngredientCategory(item.ingredient?.category ?? 'other')
+    const last = groups[groups.length - 1]
+    if (last && last.category === category) last.items.push(item)
+    else groups.push({ category, items: [item] })
+  }
+  return groups
 }

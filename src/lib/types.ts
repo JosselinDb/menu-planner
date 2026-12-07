@@ -39,6 +39,11 @@ export function ingredientCategoryLabel(category: string): string {
   return INGREDIENT_CATEGORY_LABELS[normalizeIngredientCategory(category)]
 }
 
+export function ingredientCategoryOrder(category: string): number {
+  const index = INGREDIENT_CATEGORIES.indexOf(normalizeIngredientCategory(category))
+  return index === -1 ? INGREDIENT_CATEGORIES.length : index
+}
+
 export const QUANTITY_UNITS = [
   'g',
   'kg',

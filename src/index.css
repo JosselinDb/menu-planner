@@ -493,6 +493,20 @@ code {
   margin-top: 0;
 }
 
+.ingredient-category-title {
+  margin: 0.85rem 0 0.1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ingredient-section-title + div > .ingredient-category-title,
+.ingredient-groups > div > :first-child > .ingredient-category-title {
+  margin-top: 0.15rem;
+}
+
 .ingredient-list li {
   display: flex;
   justify-content: space-between;
