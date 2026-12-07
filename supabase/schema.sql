@@ -69,6 +69,15 @@ create table if not exists menu_items (
 
 create index if not exists menu_items_sort_order_idx on menu_items (sort_order);
 
+-- Weights for scored menu generation. One shared row.
+create table if not exists menu_weights (
+  id integer primary key default 1 check (id = 1),
+  cooked_weight numeric not null default 1,
+  rating_weight numeric not null default 1
+);
+
+insert into menu_weights (id) values (1) on conflict (id) do nothing;
+
 -- Auto-update recipes.updated_at
 create or replace function update_updated_at()
 returns trigger as $$
@@ -90,6 +99,7 @@ alter table recipe_ingredients enable row level security;
 alter table recipe_instructions enable row level security;
 alter table shopping_list_items enable row level security;
 alter table menu_items enable row level security;
+alter table menu_weights enable row level security;
 
 create policy "Public access ingredients" on ingredients for all using (true) with check (true);
 create policy "Public access recipes" on recipes for all using (true) with check (true);
@@ -97,6 +107,7 @@ create policy "Public access recipe_ingredients" on recipe_ingredients for all u
 create policy "Public access recipe_instructions" on recipe_instructions for all using (true) with check (true);
 create policy "Public access shopping_list_items" on shopping_list_items for all using (true) with check (true);
 create policy "Public access menu_items" on menu_items for all using (true) with check (true);
+create policy "Public access menu_weights" on menu_weights for all using (true) with check (true);
 
 -- Recipe image storage (public bucket for personal use)
 insert into storage.buckets (id, name, public)

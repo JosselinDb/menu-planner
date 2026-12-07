@@ -11,6 +11,7 @@ const navItems = [
   { to: '/ingredients', label: 'Ingredients', icon: '🥕' },
   { to: '/menu', label: 'Menu', icon: '📅' },
   { to: '/shopping', label: 'Shopping', icon: '🛒' },
+  { to: '/weights', label: 'Weights', icon: '⚖️' },
 ]
 
 export function Layout({ children, title, action }: LayoutProps) {

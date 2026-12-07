@@ -87,6 +87,12 @@ code {
   gap: 0.5rem;
 }
 
+.menu-notice {
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .app-main {
   flex: 1;
   padding: 1rem 1rem 5.5rem;
@@ -98,7 +104,7 @@ code {
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--border);
   box-shadow: 0 -2px 12px rgb(0 0 0 / 6%);
@@ -756,6 +762,40 @@ code {
 .menu-actions {
   display: grid;
   gap: 0.75rem;
+}
+
+.menu-actions .field input {
+  max-width: 8rem;
+}
+
+.choice-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.choice-list legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.choice-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.choice-list label span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.weights-form {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 28rem;
 }
 
 .menu-item-header {

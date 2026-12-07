@@ -17,15 +17,30 @@ import {
 } from '../lib/api/menu'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { RecipeImage } from '../components/RecipeImage'
+import type { MenuStrategy } from '../lib/menuSelection'
 import { formatDuration, type MenuItem } from '../lib/types'
 
-const MENU_SIZE = 7
+const STRATEGIES: { value: MenuStrategy; label: string; detail: string }[] = [
+  { value: 'random', label: 'Random', detail: 'Any recipes, with no preference.' },
+  {
+    value: 'least_cooked',
+    label: 'Least cooked',
+    detail: 'Prefer recipes you have made less often. Ties are chosen at random.',
+  },
+  {
+    value: 'weighted',
+    label: 'Weighted',
+    detail: 'Prefer a high score: −a × times cooked + b × rating. No stars counts as 2.5.',
+  },
+]
 
 export function MenuPage() {
   const [items, setItems] = useState<MenuItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [count, setCount] = useState(5)
+  const [strategy, setStrategy] = useState<MenuStrategy>('random')
 
   async function load() {
     setError(null)
@@ -50,7 +65,7 @@ export function MenuPage() {
     setBusy(true)
     setError(null)
     try {
-      await generateMenu(MENU_SIZE)
+      await generateMenu(count, strategy)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate menu')
@@ -95,7 +110,7 @@ export function MenuPage() {
 
   return (
     <Layout
-      title="Weekly menu"
+      title="Menu"
       action={
         items.length > 0 ? (
           <Button variant="ghost" onClick={handleClear} disabled={busy}>
@@ -107,10 +122,39 @@ export function MenuPage() {
       {!isSupabaseConfigured && <SetupBanner />}
 
       <section className="card menu-actions">
-        <p className="muted">
-          Generate a {MENU_SIZE}-day menu from your recipes. Tap shuffle on any day to swap it.
-        </p>
-        <Button onClick={handleGenerate} disabled={busy}>
+        <label className="field">
+          Number of recipes
+          <input
+            type="number"
+            min={1}
+            value={count}
+            onChange={(event) => setCount(Math.max(1, Number(event.target.value) || 1))}
+          />
+        </label>
+        <fieldset className="choice-list">
+          <legend>How to choose</legend>
+          {STRATEGIES.map((option) => (
+            <label key={option.value}>
+              <input
+                type="radio"
+                name="menu-strategy"
+                value={option.value}
+                checked={strategy === option.value}
+                onChange={() => setStrategy(option.value)}
+              />
+              <span>
+                <strong>{option.label}</strong>
+                <span className="muted">{option.detail}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {strategy === 'weighted' && (
+          <p className="muted">
+            <Link to="/weights">Set the weights a and b</Link>
+          </p>
+        )}
+        <Button onClick={handleGenerate} disabled={busy || count < 1}>
           {busy ? 'Working…' : items.length ? 'Regenerate menu' : 'Generate menu'}
         </Button>
       </section>
@@ -119,11 +163,11 @@ export function MenuPage() {
       {error && <ErrorState message={error} />}
 
       {!loading && items.length === 0 && (
-        <EmptyState message="No menu yet. Hit the button above to plan your week." />
+        <EmptyState message="No menu yet. Choose how many recipes to sample." />
       )}
 
       <ul className="menu-list">
-        {items.map((item, index) => (
+        {items.map((item) => (
           <li key={item.id} className="card menu-item">
             <div className="menu-item-header">
               {item.recipe && (
@@ -132,15 +176,6 @@ export function MenuPage() {
                 </Link>
               )}
               <div className="menu-item-copy">
-                <p className="menu-day">
-                  {item.menu_date
-                    ? new Date(item.menu_date + 'T12:00:00').toLocaleDateString(undefined, {
-                        weekday: 'long',
-                        month: 'short',
-                        day: 'numeric',
-                      })
-                    : `Day ${index + 1}`}
-                </p>
                 {item.recipe && (
                   <>
                     <Link to={`/recipes/${item.recipe.id}`} className="menu-recipe-link">

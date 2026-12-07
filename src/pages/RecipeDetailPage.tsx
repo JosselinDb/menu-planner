@@ -7,6 +7,7 @@ import {
   Button,
   SetupBanner,
 } from '../components/Layout'
+import { addRecipeToMenu } from '../lib/api/menu'
 import { deleteRecipe, fetchRecipe, incrementTimesCooked, setRecipeRating } from '../lib/api/recipes'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { RecipeImage } from '../components/RecipeImage'
@@ -31,6 +32,8 @@ export function RecipeDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [cooking, setCooking] = useState(false)
+  const [addingToMenu, setAddingToMenu] = useState(false)
+  const [menuNotice, setMenuNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id || !isSupabaseConfigured) {
@@ -73,6 +76,20 @@ export function RecipeDetailPage() {
     }
   }
 
+  async function handleAddToMenu() {
+    if (!recipe) return
+    setAddingToMenu(true)
+    setMenuNotice(null)
+    try {
+      await addRecipeToMenu(recipe.id)
+      setMenuNotice('Added to the menu.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add to menu')
+    } finally {
+      setAddingToMenu(false)
+    }
+  }
+
   async function handleDelete() {
     if (!recipe || !window.confirm(`Delete "${recipe.name}"?`)) return
     setDeleting(true)
@@ -91,6 +108,9 @@ export function RecipeDetailPage() {
       action={
         recipe && (
           <div className="header-actions">
+            <Button type="button" variant="secondary" onClick={() => void handleAddToMenu()} disabled={addingToMenu}>
+              {addingToMenu ? 'Adding…' : 'Add to menu'}
+            </Button>
             <Link to={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
               Edit
             </Link>
@@ -104,6 +124,7 @@ export function RecipeDetailPage() {
       {!isSupabaseConfigured && <SetupBanner />}
       {loading && <LoadingState />}
       {error && <ErrorState message={error} />}
+      {menuNotice && <p className="menu-notice">{menuNotice}</p>}
       {recipe && (
         <article className="recipe-detail">
           <Link to="/" className="back-link">
