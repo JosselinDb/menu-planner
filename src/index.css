@@ -721,11 +721,30 @@ code {
   margin-top: 0.5rem;
 }
 
+.shopping-add-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.shopping-add-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.shopping-add-row .field:not(.shopping-add-name) {
+  flex: 0 0 5.5rem;
+}
+
+.shopping-add-row .btn {
+  flex: 0 0 auto;
+}
+
 .shopping-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.85rem 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
   border-bottom: 1px solid #f5f5f4;
 }
 
@@ -733,7 +752,8 @@ code {
   opacity: 0.55;
 }
 
-.shopping-row.checked span {
+.shopping-row.checked .shopping-name,
+.shopping-row.checked .shopping-qty {
   text-decoration: line-through;
 }
 
@@ -741,22 +761,28 @@ code {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
 }
 
-.shopping-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
+.shopping-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.shopping-controls input {
-  width: 5rem;
+.shopping-qty {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.shopping-controls select {
-  width: 5.5rem;
+.shopping-row .btn {
+  padding: 0.2rem 0.45rem;
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .menu-actions {
@@ -1001,6 +1027,14 @@ code {
   .import-row input {
     width: 100%;
   }
+
+  .shopping-add-row {
+    flex-wrap: wrap;
+  }
+
+  .shopping-add-name {
+    flex: 1 1 100%;
+  }
 }
 
 @media (min-width: 721px) {
@@ -1026,9 +1060,4 @@ code {
     grid-template-columns: 1fr 1fr;
   }
 
-  .shopping-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
 }

@@ -19,7 +19,9 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import {
   INGREDIENT_CATEGORIES,
   QUANTITY_UNITS,
+  formatQuantity,
   ingredientCategoryLabel,
+  normalizeIngredientCategory,
   scaleQuantity,
   type IngredientCategory,
   type ShoppingListItem,
@@ -32,7 +34,6 @@ export function ShoppingListPage() {
   const [busy, setBusy] = useState(false)
 
   const [name, setName] = useState('')
-  const [category, setCategory] = useState<IngredientCategory>('other')
   const [quantity, setQuantity] = useState(1)
   const [unit, setUnit] = useState('piece')
 
@@ -61,7 +62,7 @@ export function ShoppingListPage() {
 
     setBusy(true)
     try {
-      await addShoppingItem(name, category, quantity, unit)
+      await addShoppingItem(name, quantity, unit)
       setName('')
       setQuantity(1)
       await load()
@@ -73,36 +74,22 @@ export function ShoppingListPage() {
   }
 
   async function toggleChecked(item: ShoppingListItem) {
+    const checked = !item.checked
+    setItems((current) => current.map((row) => (row.id === item.id ? { ...row, checked } : row)))
     try {
-      await updateShoppingItem(item.id, { checked: !item.checked })
-      await load()
+      await updateShoppingItem(item.id, { checked })
     } catch (err) {
+      setItems((current) =>
+        current.map((row) => (row.id === item.id ? { ...row, checked: item.checked } : row)),
+      )
       setError(err instanceof Error ? err.message : 'Failed to update item')
-    }
-  }
-
-  async function changeQuantity(item: ShoppingListItem, value: number) {
-    try {
-      await updateShoppingItem(item.id, { quantity_value: Math.max(0, value) })
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update quantity')
-    }
-  }
-
-  async function changeUnit(item: ShoppingListItem, quantity_unit: string) {
-    try {
-      await updateShoppingItem(item.id, { quantity_unit })
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update unit')
     }
   }
 
   async function handleRemove(id: string) {
     try {
       await removeShoppingItem(id)
-      await load()
+      setItems((current) => current.filter((item) => item.id !== id))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to remove item')
     }
@@ -123,7 +110,6 @@ export function ShoppingListPage() {
           if (!ri.ingredient) continue
           await addShoppingItem(
             ri.ingredient.name,
-            ri.ingredient.category,
             scaleQuantity(Number(ri.quantity_value), recipe.servings, recipe.servings),
             ri.quantity_unit,
           )
@@ -149,8 +135,14 @@ export function ShoppingListPage() {
     }
   }
 
-  const unchecked = items.filter((i) => !i.checked)
-  const checked = items.filter((i) => i.checked)
+  const groups = INGREDIENT_CATEGORIES.map((category) => ({
+    category,
+    items: items
+      .filter((item) => itemCategory(item) === category)
+      .sort((a, b) => itemName(a).localeCompare(itemName(b), 'fr')),
+  })).filter((group) => group.items.length > 0)
+
+  const hasChecked = items.some((item) => item.checked)
 
   return (
     <Layout
@@ -160,7 +152,7 @@ export function ShoppingListPage() {
           <Button variant="secondary" onClick={importFromMenu} disabled={busy}>
             From menu
           </Button>
-          {checked.length > 0 && (
+          {hasChecked && (
             <Button variant="ghost" onClick={handleClearChecked} disabled={busy}>
               Clear done
             </Button>
@@ -173,25 +165,14 @@ export function ShoppingListPage() {
       {error && <ErrorState message={error} />}
 
       <form className="card add-item-form" onSubmit={handleAdd}>
-        <h2>Add item</h2>
-        <div className="form-grid">
-          <label className="field span-2">
+        <div className="shopping-add-row">
+          <label className="field shopping-add-name">
             Ingredient
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Milk"
             />
-          </label>
-          <label className="field">
-            Category
-            <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)}>
-              {INGREDIENT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {ingredientCategoryLabel(cat)}
-                </option>
-              ))}
-            </select>
           </label>
           <label className="field">
             Qty
@@ -206,58 +187,36 @@ export function ShoppingListPage() {
           <label className="field">
             Unit
             <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-              {QUANTITY_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
+              {QUANTITY_UNITS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
                 </option>
               ))}
             </select>
           </label>
+          <Button type="submit" disabled={busy || !name.trim()}>
+            Add
+          </Button>
         </div>
-        <Button type="submit" disabled={busy || !name.trim()}>
-          Add to list
-        </Button>
       </form>
 
-      {!loading && items.length === 0 && (
-        <EmptyState message="Your shopping list is empty." />
-      )}
+      {!loading && items.length === 0 && <EmptyState message="Your shopping list is empty." />}
 
-      {unchecked.length > 0 && (
-        <section className="card">
-          <h2>To buy</h2>
+      {groups.map((group) => (
+        <section key={group.category} className="card">
+          <h2>{ingredientCategoryLabel(group.category)}</h2>
           <ul className="shopping-list">
-            {unchecked.map((item) => (
+            {group.items.map((item) => (
               <ShoppingRow
                 key={item.id}
                 item={item}
-                onToggle={() => toggleChecked(item)}
-                onQuantityChange={(v) => changeQuantity(item, v)}
-                onUnitChange={(u) => changeUnit(item, u)}
-                onRemove={() => handleRemove(item.id)}
+                onToggle={() => void toggleChecked(item)}
+                onRemove={() => void handleRemove(item.id)}
               />
             ))}
           </ul>
         </section>
-      )}
-
-      {checked.length > 0 && (
-        <section className="card checked-section">
-          <h2>Done</h2>
-          <ul className="shopping-list">
-            {checked.map((item) => (
-              <ShoppingRow
-                key={item.id}
-                item={item}
-                onToggle={() => toggleChecked(item)}
-                onQuantityChange={(v) => changeQuantity(item, v)}
-                onUnitChange={(u) => changeUnit(item, u)}
-                onRemove={() => handleRemove(item.id)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      ))}
     </Layout>
   )
 }
@@ -265,49 +224,37 @@ export function ShoppingListPage() {
 function ShoppingRow({
   item,
   onToggle,
-  onQuantityChange,
-  onUnitChange,
   onRemove,
 }: {
   item: ShoppingListItem
   onToggle: () => void
-  onQuantityChange: (value: number) => void
-  onUnitChange: (unit: string) => void
   onRemove: () => void
 }) {
+  const name = itemName(item)
   return (
-    <li className={`shopping-row ${item.checked ? 'checked' : ''}`}>
+    <li className={`shopping-row${item.checked ? ' checked' : ''}`}>
       <label className="checkbox-label">
-        <input type="checkbox" checked={item.checked} onChange={onToggle} />
-        <span>{item.ingredient?.name ?? 'Unknown'}</span>
-      </label>
-      <div className="shopping-controls">
         <input
-          type="number"
-          min={0}
-          step="any"
-          value={item.quantity_value}
-          onChange={(e) => onQuantityChange(Number(e.target.value) || 0)}
-          aria-label={`Quantity for ${item.ingredient?.name}`}
+          type="checkbox"
+          checked={item.checked}
+          onChange={onToggle}
+          aria-label={`Mark ${name} as ${item.checked ? 'not done' : 'done'}`}
         />
-        <select
-          value={item.quantity_unit}
-          onChange={(e) => onUnitChange(e.target.value)}
-          aria-label={`Unit for ${item.ingredient?.name}`}
-        >
-          {QUANTITY_UNITS.map((u) => (
-            <option key={u} value={u}>
-              {u}
-            </option>
-          ))}
-        </select>
-        <span className="muted">
-          {item.ingredient ? ingredientCategoryLabel(item.ingredient.category) : ''}
-        </span>
-        <Button type="button" variant="ghost" onClick={onRemove}>
-          Remove
-        </Button>
-      </div>
+        <span className="shopping-name">{name}</span>
+      </label>
+      <span className="shopping-qty">{formatQuantity(Number(item.quantity_value), item.quantity_unit)}</span>
+      <Button type="button" variant="ghost" onClick={onRemove} aria-label={`Remove ${name}`}>
+        ×
+      </Button>
     </li>
   )
+}
+
+function itemName(item: ShoppingListItem): string {
+  return item.ingredient?.name ?? item.custom_name ?? 'Unknown'
+}
+
+function itemCategory(item: ShoppingListItem): IngredientCategory {
+  if (!item.ingredient) return 'other'
+  return normalizeIngredientCategory(item.ingredient.category)
 }

@@ -114,12 +114,13 @@ export interface RecipeWithDetails extends Recipe {
 
 export interface ShoppingListItem {
   id: string
-  ingredient_id: string
+  ingredient_id: string | null
+  custom_name: string | null
   quantity_value: number
   quantity_unit: string
   checked: boolean
   created_at: string
-  ingredient?: Ingredient
+  ingredient?: Ingredient | null
 }
 
 export interface MenuItem {

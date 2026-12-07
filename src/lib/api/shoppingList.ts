@@ -1,6 +1,6 @@
 import { supabase } from '../supabase'
-import type { IngredientCategory, ShoppingListItem } from '../types'
-import { findOrCreateIngredient } from './ingredients'
+import type { ShoppingListItem } from '../types'
+import { findIngredientByName } from './ingredients'
 
 const selectWithIngredient = '*, ingredient:ingredients (*)'
 
@@ -17,19 +17,30 @@ export async function fetchShoppingList(): Promise<ShoppingListItem[]> {
 
 export async function addShoppingItem(
   name: string,
-  category: IngredientCategory,
   quantityValue: number,
   quantityUnit: string,
 ): Promise<void> {
-  const ingredient = await findOrCreateIngredient(name, category)
+  const trimmed = name.trim()
+  const ingredient = await findIngredientByName(trimmed)
 
-  const { data: existing } = await supabase
+  let existingQuery = supabase
     .from('shopping_list_items')
     .select('*')
-    .eq('ingredient_id', ingredient.id)
     .eq('quantity_unit', quantityUnit)
     .eq('checked', false)
-    .maybeSingle()
+
+  existingQuery = ingredient
+    ? existingQuery.eq('ingredient_id', ingredient.id)
+    : existingQuery.is('ingredient_id', null).ilike('custom_name', trimmed)
+
+  const { data: existingRows, error: existingError } = await existingQuery
+  if (existingError) throw new Error(shoppingSetupError(existingError.message))
+
+  const existing = (existingRows ?? []).find((row) =>
+    ingredient
+      ? row.ingredient_id === ingredient.id
+      : String(row.custom_name ?? '').toLowerCase() === trimmed.toLowerCase(),
+  )
 
   if (existing) {
     const { error } = await supabase
@@ -42,13 +53,29 @@ export async function addShoppingItem(
     return
   }
 
-  const { error } = await supabase.from('shopping_list_items').insert({
-    ingredient_id: ingredient.id,
-    quantity_value: quantityValue,
-    quantity_unit: quantityUnit,
-  })
+  const { error } = await supabase.from('shopping_list_items').insert(
+    ingredient
+      ? {
+          ingredient_id: ingredient.id,
+          quantity_value: quantityValue,
+          quantity_unit: quantityUnit,
+        }
+      : {
+          ingredient_id: null,
+          custom_name: trimmed,
+          quantity_value: quantityValue,
+          quantity_unit: quantityUnit,
+        },
+  )
 
-  if (error) throw error
+  if (error) throw new Error(shoppingSetupError(error.message))
+}
+
+function shoppingSetupError(message: string): string {
+  if (message.includes('custom_name') || message.includes('schema cache') || message.includes('null value in column "ingredient_id"')) {
+    return 'Run supabase/migration-shopping-custom-names.sql in the Supabase SQL editor, then try again.'
+  }
+  return message
 }
 
 export async function updateShoppingItem(
@@ -74,9 +101,9 @@ export async function clearCheckedItems(): Promise<void> {
 }
 
 export async function addMenuIngredientsToShoppingList(
-  items: { name: string; category: IngredientCategory; quantity_value: number; quantity_unit: string }[],
+  items: { name: string; quantity_value: number; quantity_unit: string }[],
 ): Promise<void> {
   for (const item of items) {
-    await addShoppingItem(item.name, item.category, item.quantity_value, item.quantity_unit)
+    await addShoppingItem(item.name, item.quantity_value, item.quantity_unit)
   }
 }

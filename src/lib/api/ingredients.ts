@@ -1,6 +1,19 @@
 import { supabase } from '../supabase'
 import type { Ingredient, IngredientCategory } from '../types'
 
+export async function findIngredientByName(name: string): Promise<Ingredient | null> {
+  const trimmed = name.trim()
+  if (!trimmed) return null
+
+  const { data, error } = await supabase.from('ingredients').select('*').ilike('name', trimmed).limit(10)
+  if (error) throw error
+
+  const match = (data ?? []).find(
+    (ingredient) => ingredient.name.toLowerCase() === trimmed.toLowerCase(),
+  )
+  return (match as Ingredient | undefined) ?? null
+}
+
 export async function findOrCreateIngredient(
   name: string,
   category: IngredientCategory,

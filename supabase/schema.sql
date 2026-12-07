@@ -51,11 +51,13 @@ create index if not exists recipe_instructions_recipe_id_idx on recipe_instructi
 -- Shopping list
 create table if not exists shopping_list_items (
   id uuid primary key default gen_random_uuid(),
-  ingredient_id uuid not null references ingredients(id) on delete cascade,
+  ingredient_id uuid references ingredients(id) on delete cascade,
+  custom_name text,
   quantity_value numeric not null default 1,
   quantity_unit text not null default '',
   checked boolean not null default false,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (ingredient_id is not null or coalesce(trim(custom_name), '') <> '')
 );
 
 -- Weekly menu slots
