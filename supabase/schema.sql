@@ -19,6 +19,8 @@ create table if not exists recipes (
   cook_duration_minutes integer not null default 0 check (cook_duration_minutes >= 0),
   servings integer not null default 4 check (servings > 0),
   image_url text,
+  rating smallint check (rating between 1 and 5),
+  times_cooked integer not null default 0 check (times_cooked >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

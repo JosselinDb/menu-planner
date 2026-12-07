@@ -415,6 +415,32 @@ code {
   margin: 0;
 }
 
+.detail-list .star-rating {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.star-rating button {
+  border: none;
+  background: transparent;
+  color: #d6d3d1;
+  font-size: 1.45rem;
+  line-height: 1;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.star-rating button.is-on {
+  color: var(--accent);
+}
+
+.cook-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .section-header {
   display: flex;
   align-items: center;

@@ -7,7 +7,7 @@ import {
   Button,
   SetupBanner,
 } from '../components/Layout'
-import { deleteRecipe, fetchRecipe } from '../lib/api/recipes'
+import { deleteRecipe, fetchRecipe, incrementTimesCooked, setRecipeRating } from '../lib/api/recipes'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { RecipeImage } from '../components/RecipeImage'
 import {
@@ -30,6 +30,7 @@ export function RecipeDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [cooking, setCooking] = useState(false)
 
   useEffect(() => {
     if (!id || !isSupabaseConfigured) {
@@ -45,6 +46,32 @@ export function RecipeDetailPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [id])
+
+  async function handleRate(rating: number | null) {
+    if (!recipe) return
+    const previous = recipe.rating
+    setRecipe((current) => (current ? { ...current, rating } : current))
+    try {
+      await setRecipeRating(recipe.id, rating)
+    } catch (err) {
+      setRecipe((current) => (current ? { ...current, rating: previous } : current))
+      setError(err instanceof Error ? err.message : 'Failed to save rating')
+    }
+  }
+
+  async function handleCook() {
+    if (!recipe) return
+    setCooking(true)
+    const previous = recipe.times_cooked
+    try {
+      const next = await incrementTimesCooked(recipe.id, previous)
+      setRecipe((current) => (current ? { ...current, times_cooked: next } : current))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update cook count')
+    } finally {
+      setCooking(false)
+    }
+  }
 
   async function handleDelete() {
     if (!recipe || !window.confirm(`Delete "${recipe.name}"?`)) return
@@ -97,6 +124,34 @@ export function RecipeDetailPage() {
                 <div>
                   <dt>Base servings</dt>
                   <dd>{recipe.servings}</dd>
+                </div>
+                <div>
+                  <dt>Rating</dt>
+                  <dd>
+                    <div className="star-rating" role="group" aria-label="Rating">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          className={recipe.rating != null && recipe.rating >= star ? 'is-on' : ''}
+                          aria-pressed={recipe.rating === star}
+                          aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                          onClick={() => void handleRate(recipe.rating === star ? null : star)}
+                        >
+                          ★
+                        </button>
+                      ))}
+                    </div>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Cooked</dt>
+                  <dd className="cook-count">
+                    <span>{recipe.times_cooked}</span>
+                    <Button type="button" variant="secondary" onClick={() => void handleCook()} disabled={cooking}>
+                      {cooking ? 'Saving…' : 'Cook'}
+                    </Button>
+                  </dd>
                 </div>
                 {recipe.source_link && (
                   <div>

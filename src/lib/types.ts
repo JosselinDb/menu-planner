@@ -77,6 +77,8 @@ export interface Recipe {
   cook_duration_minutes: number
   servings: number
   image_url: string | null
+  rating: number | null
+  times_cooked: number
   created_at: string
   updated_at: string
 }

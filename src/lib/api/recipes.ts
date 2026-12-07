@@ -38,9 +38,34 @@ export async function fetchRecipe(id: string): Promise<RecipeWithDetails> {
   if (error) throw error
 
   const recipe = data as RecipeWithDetails
+  recipe.rating = recipe.rating ?? null
+  recipe.times_cooked = recipe.times_cooked ?? 0
   recipe.recipe_ingredients.sort((a, b) => a.sort_order - b.sort_order)
   recipe.recipe_instructions.sort((a, b) => a.step_number - b.step_number)
   return recipe
+}
+
+export async function setRecipeRating(id: string, rating: number | null): Promise<void> {
+  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+    throw new Error('Rating must be from 1 to 5.')
+  }
+
+  const { error } = await supabase.from('recipes').update({ rating }).eq('id', id)
+  if (error) throw new Error(recipeStatsError(error.message))
+}
+
+export async function incrementTimesCooked(id: string, current: number): Promise<number> {
+  const next = current + 1
+  const { error } = await supabase.from('recipes').update({ times_cooked: next }).eq('id', id)
+  if (error) throw new Error(recipeStatsError(error.message))
+  return next
+}
+
+function recipeStatsError(message: string): string {
+  if (message.includes('rating') || message.includes('times_cooked') || message.includes('schema cache')) {
+    return 'Run supabase/migration-recipe-stats.sql in the Supabase SQL editor, then try again.'
+  }
+  return message
 }
 
 export async function createRecipe(
