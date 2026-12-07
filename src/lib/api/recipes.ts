@@ -25,7 +25,11 @@ export async function fetchRecipes(): Promise<Recipe[]> {
     .order('name')
 
   if (error) throw error
-  return (data ?? []) as Recipe[]
+  return ((data ?? []) as Recipe[]).map((recipe) => ({
+    ...recipe,
+    rating: recipe.rating ?? null,
+    times_cooked: recipe.times_cooked ?? 0,
+  }))
 }
 
 export async function fetchRecipe(id: string): Promise<RecipeWithDetails> {

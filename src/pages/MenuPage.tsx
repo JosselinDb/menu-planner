@@ -16,6 +16,7 @@ import {
   replaceMenuSlot,
 } from '../lib/api/menu'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { RatingRange } from '../components/RatingRange'
 import { RecipeImage } from '../components/RecipeImage'
 import type { MenuStrategy } from '../lib/menuSelection'
 import { formatDuration, type MenuItem } from '../lib/types'
@@ -33,8 +34,9 @@ export function MenuPage() {
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(5)
   const [strategy, setStrategy] = useState<MenuStrategy>('random')
-  const [minRating, setMinRating] = useState(0)
+  const [minRating, setMinRating] = useState(1)
   const [maxRating, setMaxRating] = useState(5)
+  const [includeUnrated, setIncludeUnrated] = useState(true)
 
   async function load() {
     setError(null)
@@ -59,7 +61,7 @@ export function MenuPage() {
     setBusy(true)
     setError(null)
     try {
-      await generateMenu(count, strategy, { min: minRating, max: maxRating })
+      await generateMenu(count, strategy, { min: minRating, max: maxRating, includeUnrated })
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate menu')
@@ -146,37 +148,19 @@ export function MenuPage() {
             </div>
           </div>
         </div>
-        <div className="menu-generate-row">
-          <label className="field">
-            Min rating
-            <input
-              type="number"
-              min={0}
-              max={5}
-              step={1}
-              value={minRating}
-              onChange={(event) => {
-                const next = clampRating(event.target.value)
-                setMinRating(Math.min(next, maxRating))
-              }}
-            />
-          </label>
-          <label className="field">
-            Max rating
-            <input
-              type="number"
-              min={0}
-              max={5}
-              step={1}
-              value={maxRating}
-              onChange={(event) => {
-                const next = clampRating(event.target.value)
-                setMaxRating(Math.max(next, minRating))
-              }}
-            />
-          </label>
+        <div className="recipe-filter-row">
+          <span className="dual-range-label">Rating</span>
+          <RatingRange
+            min={minRating}
+            max={maxRating}
+            includeUnrated={includeUnrated}
+            onChange={(next) => {
+              setMinRating(next.min)
+              setMaxRating(next.max)
+              setIncludeUnrated(next.includeUnrated)
+            }}
+          />
         </div>
-        <p className="muted rating-filter-note">Recipes with no rating are always included.</p>
         {strategy === 'weighted' && (
           <p className="muted">
             <Link to="/weights">Set the weights a and b</Link>
@@ -233,10 +217,4 @@ export function MenuPage() {
       </ul>
     </Layout>
   )
-}
-
-function clampRating(value: string): number {
-  const rating = Math.round(Number(value))
-  if (!Number.isFinite(rating)) return 0
-  return Math.min(5, Math.max(0, rating))
 }

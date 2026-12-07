@@ -20,8 +20,13 @@ export function recipeScore(recipe: MenuCandidate, weights: MenuWeights): number
   return -weights.cooked * recipe.times_cooked + weights.rating * rating
 }
 
-export function matchesRatingFilter(recipe: MenuCandidate, minRating: number, maxRating: number): boolean {
-  if (recipe.rating == null) return true
+export function matchesRatingFilter(
+  recipe: MenuCandidate,
+  minRating: number,
+  maxRating: number,
+  includeUnrated = true,
+): boolean {
+  if (recipe.rating == null) return includeUnrated
   return recipe.rating >= minRating && recipe.rating <= maxRating
 }
 

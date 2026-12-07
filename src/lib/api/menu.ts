@@ -26,7 +26,11 @@ export async function fetchMenu(): Promise<MenuItem[]> {
 export async function generateMenu(
   count: number,
   strategy: MenuStrategy,
-  ratingRange: { min: number; max: number } = { min: 0, max: 5 },
+  ratingRange: { min: number; max: number; includeUnrated?: boolean } = {
+    min: 1,
+    max: 5,
+    includeUnrated: true,
+  },
 ): Promise<number> {
   const { data: recipes, error: recipesError } = await supabase
     .from('recipes')
@@ -42,7 +46,9 @@ export async function generateMenu(
       times_cooked: Number(recipe.times_cooked) || 0,
       rating: recipe.rating == null ? null : Number(recipe.rating),
     }))
-    .filter((recipe) => matchesRatingFilter(recipe, ratingRange.min, ratingRange.max))
+    .filter((recipe) =>
+      matchesRatingFilter(recipe, ratingRange.min, ratingRange.max, ratingRange.includeUnrated !== false),
+    )
 
   if (!eligible.length) throw new Error('No recipes match this rating range.')
 
