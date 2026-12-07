@@ -20,18 +20,10 @@ import { RecipeImage } from '../components/RecipeImage'
 import type { MenuStrategy } from '../lib/menuSelection'
 import { formatDuration, type MenuItem } from '../lib/types'
 
-const STRATEGIES: { value: MenuStrategy; label: string; detail: string }[] = [
-  { value: 'random', label: 'Random', detail: 'Any recipes, with no preference.' },
-  {
-    value: 'least_cooked',
-    label: 'Least cooked',
-    detail: 'Prefer recipes you have made less often. Ties are chosen at random.',
-  },
-  {
-    value: 'weighted',
-    label: 'Weighted',
-    detail: 'Prefer a high score: −a × times cooked + b × rating. No stars counts as 2.5.',
-  },
+const STRATEGIES: { value: MenuStrategy; label: string }[] = [
+  { value: 'random', label: 'Random' },
+  { value: 'least_cooked', label: 'Least cooked' },
+  { value: 'weighted', label: 'Weighted' },
 ]
 
 export function MenuPage() {
@@ -41,6 +33,8 @@ export function MenuPage() {
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(5)
   const [strategy, setStrategy] = useState<MenuStrategy>('random')
+  const [minRating, setMinRating] = useState(0)
+  const [maxRating, setMaxRating] = useState(5)
 
   async function load() {
     setError(null)
@@ -65,7 +59,7 @@ export function MenuPage() {
     setBusy(true)
     setError(null)
     try {
-      await generateMenu(count, strategy)
+      await generateMenu(count, strategy, { min: minRating, max: maxRating })
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate menu')
@@ -122,33 +116,67 @@ export function MenuPage() {
       {!isSupabaseConfigured && <SetupBanner />}
 
       <section className="card menu-actions">
-        <label className="field">
-          Number of recipes
-          <input
-            type="number"
-            min={1}
-            value={count}
-            onChange={(event) => setCount(Math.max(1, Number(event.target.value) || 1))}
-          />
-        </label>
-        <fieldset className="choice-list">
-          <legend>How to choose</legend>
-          {STRATEGIES.map((option) => (
-            <label key={option.value}>
-              <input
-                type="radio"
-                name="menu-strategy"
-                value={option.value}
-                checked={strategy === option.value}
-                onChange={() => setStrategy(option.value)}
-              />
-              <span>
-                <strong>{option.label}</strong>
-                <span className="muted">{option.detail}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <div className="menu-generate-row">
+          <label className="field">
+            Recipes
+            <input
+              type="number"
+              min={1}
+              aria-label="Number of recipes"
+              value={count}
+              onChange={(event) => setCount(Math.max(1, Number(event.target.value) || 1))}
+            />
+          </label>
+          <div className="strategy-slider">
+            <input
+              type="range"
+              min={0}
+              max={2}
+              step={1}
+              aria-label="How to choose"
+              value={STRATEGIES.findIndex((option) => option.value === strategy)}
+              onChange={(event) => setStrategy(STRATEGIES[Number(event.target.value)].value)}
+            />
+            <div className="strategy-ticks">
+              {STRATEGIES.map((option) => (
+                <span key={option.value} className={option.value === strategy ? 'is-active' : ''}>
+                  {option.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="menu-generate-row">
+          <label className="field">
+            Min rating
+            <input
+              type="number"
+              min={0}
+              max={5}
+              step={1}
+              value={minRating}
+              onChange={(event) => {
+                const next = clampRating(event.target.value)
+                setMinRating(Math.min(next, maxRating))
+              }}
+            />
+          </label>
+          <label className="field">
+            Max rating
+            <input
+              type="number"
+              min={0}
+              max={5}
+              step={1}
+              value={maxRating}
+              onChange={(event) => {
+                const next = clampRating(event.target.value)
+                setMaxRating(Math.max(next, minRating))
+              }}
+            />
+          </label>
+        </div>
+        <p className="muted rating-filter-note">Recipes with no rating are always included.</p>
         {strategy === 'weighted' && (
           <p className="muted">
             <Link to="/weights">Set the weights a and b</Link>
@@ -205,4 +233,10 @@ export function MenuPage() {
       </ul>
     </Layout>
   )
+}
+
+function clampRating(value: string): number {
+  const rating = Math.round(Number(value))
+  if (!Number.isFinite(rating)) return 0
+  return Math.min(5, Math.max(0, rating))
 }

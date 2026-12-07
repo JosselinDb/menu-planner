@@ -764,32 +764,59 @@ code {
   gap: 0.75rem;
 }
 
-.menu-actions .field input {
-  max-width: 8rem;
-}
-
-.choice-list {
-  display: grid;
-  gap: 0.65rem;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.choice-list legend {
-  margin-bottom: 0.35rem;
-  font-weight: 600;
-}
-
-.choice-list label {
+.menu-generate-row {
   display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
+  align-items: flex-end;
+  gap: 1rem;
 }
 
-.choice-list label span {
+.menu-generate-row .field {
+  flex: 0 0 6.5rem;
+}
+
+.strategy-slider {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  gap: 0.15rem;
+  gap: 0.35rem;
+  padding-bottom: 0.15rem;
+}
+
+.strategy-slider input[type='range'] {
+  width: 100%;
+  height: 1.25rem;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.strategy-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.strategy-ticks span {
+  flex: 1;
+}
+
+.strategy-ticks span:nth-child(2) {
+  text-align: center;
+}
+
+.strategy-ticks span:last-child {
+  text-align: right;
+}
+
+.strategy-ticks span.is-active {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.rating-filter-note {
+  margin: 0;
+  font-size: 0.85rem;
 }
 
 .weights-form {

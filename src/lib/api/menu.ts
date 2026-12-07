@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 import {
   DEFAULT_MENU_WEIGHTS,
+  matchesRatingFilter,
   selectRecipes,
   type MenuStrategy,
   type MenuWeights,
@@ -22,7 +23,11 @@ export async function fetchMenu(): Promise<MenuItem[]> {
   return (data ?? []) as MenuItem[]
 }
 
-export async function generateMenu(count: number, strategy: MenuStrategy): Promise<number> {
+export async function generateMenu(
+  count: number,
+  strategy: MenuStrategy,
+  ratingRange: { min: number; max: number } = { min: 0, max: 5 },
+): Promise<number> {
   const { data: recipes, error: recipesError } = await supabase
     .from('recipes')
     .select('id, times_cooked, rating')
@@ -31,16 +36,17 @@ export async function generateMenu(count: number, strategy: MenuStrategy): Promi
   if (!recipes?.length) throw new Error('Add some recipes before generating a menu.')
 
   const weights = strategy === 'weighted' ? await fetchMenuWeights() : DEFAULT_MENU_WEIGHTS
-  const selected = selectRecipes(
-    recipes.map((recipe) => ({
+  const eligible = recipes
+    .map((recipe) => ({
       id: recipe.id as string,
       times_cooked: Number(recipe.times_cooked) || 0,
       rating: recipe.rating == null ? null : Number(recipe.rating),
-    })),
-    count,
-    strategy,
-    weights,
-  )
+    }))
+    .filter((recipe) => matchesRatingFilter(recipe, ratingRange.min, ratingRange.max))
+
+  if (!eligible.length) throw new Error('No recipes match this rating range.')
+
+  const selected = selectRecipes(eligible, count, strategy, weights)
 
   const { error: clearError } = await supabase
     .from('menu_items')
