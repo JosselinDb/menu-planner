@@ -4,6 +4,7 @@ import { RecipeDetailPage } from './pages/RecipeDetailPage'
 import { RecipeFormPage } from './pages/RecipeFormPage'
 import { ShoppingListPage } from './pages/ShoppingListPage'
 import { MenuPage } from './pages/MenuPage'
+import { IngredientsPage } from './pages/IngredientsPage'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
         <Route path="/shopping" element={<ShoppingListPage />} />
         <Route path="/menu" element={<MenuPage />} />
+        <Route path="/ingredients" element={<IngredientsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

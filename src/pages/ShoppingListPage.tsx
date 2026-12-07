@@ -19,6 +19,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import {
   INGREDIENT_CATEGORIES,
   QUANTITY_UNITS,
+  ingredientCategoryLabel,
   scaleQuantity,
   type IngredientCategory,
   type ShoppingListItem,
@@ -187,7 +188,7 @@ export function ShoppingListPage() {
             <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)}>
               {INGREDIENT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {ingredientCategoryLabel(cat)}
                 </option>
               ))}
             </select>
@@ -300,7 +301,9 @@ function ShoppingRow({
             </option>
           ))}
         </select>
-        <span className="muted">{item.ingredient?.category}</span>
+        <span className="muted">
+          {item.ingredient ? ingredientCategoryLabel(item.ingredient.category) : ''}
+        </span>
         <Button type="button" variant="ghost" onClick={onRemove}>
           Remove
         </Button>

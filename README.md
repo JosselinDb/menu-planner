@@ -5,6 +5,7 @@ A responsive web app to manage recipes, plan weekly menus, and build shopping li
 ## Features
 
 - **Recipes** — scrollable list, detail view with scaled ingredients, add/edit/delete
+- **Import** — paste a recipe link (Marmiton and other sites that publish schema.org recipe data) on the add page
 - **Menu** — generate a 7-day menu from your recipes, shuffle or remove individual days
 - **Shopping list** — add/remove items, adjust quantities, import ingredients from the current menu
 - **Mobile-friendly** — bottom navigation, touch-friendly controls
@@ -50,6 +51,8 @@ npm run build
 ```
 
 Set the same `VITE_SUPABASE_*` environment variables in your hosting dashboard. Your phone and computer will share the same Supabase database.
+
+Recipe import calls `/api/import-recipe`. On Vercel that route is the serverless function in `api/import-recipe.ts`. Locally, `npm run dev` serves the same path.
 
 ## Data model
 

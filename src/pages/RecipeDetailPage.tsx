@@ -13,6 +13,7 @@ import { RecipeImage } from '../components/RecipeImage'
 import {
   formatDuration,
   formatQuantity,
+  groupBySection,
   scaleQuantity,
   type RecipeWithDetails,
 } from '../lib/types'
@@ -78,15 +79,9 @@ export function RecipeDetailPage() {
             ← All recipes
           </Link>
 
-          <RecipeImage
-            src={recipe.image_url}
-            alt={recipe.name}
-            variant="hero"
-            className="recipe-hero"
-          />
-
-          <div className="detail-grid">
-            <section className="card">
+          <div className="recipe-hero-row">
+            <RecipeImage src={recipe.image_url} alt={recipe.name} variant="hero" />
+            <section className="card recipe-overview">
               <h2>Overview</h2>
               <dl className="detail-list">
                 <div>
@@ -111,7 +106,9 @@ export function RecipeDetailPage() {
                 )}
               </dl>
             </section>
+          </div>
 
+          <div className="detail-grid">
             <section className="card">
               <div className="section-header">
                 <h2>Ingredients</h2>
@@ -126,26 +123,36 @@ export function RecipeDetailPage() {
                   people
                 </label>
               </div>
-              <ul className="ingredient-list">
-                {recipe.recipe_ingredients.map((ri) => (
-                  <li key={ri.id}>
-                    <span>{ri.ingredient?.name ?? 'Unknown'}</span>
-                    <span className="quantity">
-                      {formatQuantity(
-                        scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),
-                        ri.quantity_unit,
-                      )}
-                    </span>
-                  </li>
+              <div className="ingredient-groups">
+                {groupBySection(recipe.recipe_ingredients).map((group) => (
+                  <div key={`${group.section}-${group.start}`}>
+                    {group.section && <h3 className="ingredient-section-title">{group.section}</h3>}
+                    <ul className="ingredient-list">
+                      {group.items.map((ri) => (
+                        <li key={ri.id}>
+                          <span>{ri.ingredient?.name ?? 'Unknown'}</span>
+                          <span className="quantity">
+                            {formatQuantity(
+                              scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),
+                              ri.quantity_unit,
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             </section>
 
             <section className="card">
               <h2>Instructions</h2>
               <ol className="instruction-list">
                 {recipe.recipe_instructions.map((step) => (
-                  <li key={step.id}>{step.instruction_text}</li>
+                  <li key={step.id}>
+                    <span className="quantity">{step.step_number}.</span>
+                    <span>{step.instruction_text}</span>
+                  </li>
                 ))}
               </ol>
             </section>

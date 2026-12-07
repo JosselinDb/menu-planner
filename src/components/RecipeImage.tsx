@@ -1,11 +1,11 @@
 interface RecipeImageProps {
   src?: string | null
   alt: string
-  variant?: 'card' | 'hero' | 'form'
+  variant?: 'tile' | 'thumb' | 'hero' | 'form'
   className?: string
 }
 
-export function RecipeImage({ src, alt, variant = 'card', className = '' }: RecipeImageProps) {
+export function RecipeImage({ src, alt, variant = 'tile', className = '' }: RecipeImageProps) {
   const classes = ['recipe-image', `recipe-image-${variant}`, className].filter(Boolean).join(' ')
 
   if (src) {

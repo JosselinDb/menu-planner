@@ -30,7 +30,8 @@ create table if not exists recipe_ingredients (
   ingredient_id uuid not null references ingredients(id) on delete restrict,
   quantity_value numeric not null default 1,
   quantity_unit text not null default '',
-  sort_order integer not null default 0
+  sort_order integer not null default 0,
+  section text not null default ''
 );
 
 create index if not exists recipe_ingredients_recipe_id_idx on recipe_ingredients (recipe_id);

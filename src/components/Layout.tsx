@@ -8,6 +8,7 @@ interface LayoutProps {
 
 const navItems = [
   { to: '/', label: 'Recipes', icon: '📖' },
+  { to: '/ingredients', label: 'Ingredients', icon: '🥕' },
   { to: '/menu', label: 'Menu', icon: '📅' },
   { to: '/shopping', label: 'Shopping', icon: '🛒' },
 ]

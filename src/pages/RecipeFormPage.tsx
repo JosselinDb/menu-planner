@@ -3,20 +3,21 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Layout, Button, LoadingState, ErrorState, SetupBanner } from '../components/Layout'
 import { createRecipe, fetchRecipe, recipeToFormData, updateRecipe } from '../lib/api/recipes'
 import { validateImageFile } from '../lib/api/storage'
+import { parsedRecipeToForm, type ParsedRecipe } from '../lib/import/parseRecipeHtml'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { RecipeImage } from '../components/RecipeImage'
+import { IngredientEditor } from '../components/IngredientEditor'
+import { InstructionEditor } from '../components/InstructionEditor'
 import {
-  INGREDIENT_CATEGORIES,
-  QUANTITY_UNITS,
-  type IngredientCategory,
   type RecipeFormData,
 } from '../lib/types'
 
-const emptyIngredient = (): RecipeFormData['ingredients'][0] => ({
+const emptyIngredient = (section = ''): RecipeFormData['ingredients'][0] => ({
   ingredient_name: '',
   ingredient_category: 'other',
   quantity_value: 1,
   quantity_unit: 'g',
+  section,
 })
 
 const defaultForm = (): RecipeFormData => ({
@@ -40,6 +41,8 @@ export function RecipeFormPage() {
   const [removeImage, setRemoveImage] = useState(false)
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
+  const [importUrl, setImportUrl] = useState('')
+  const [importing, setImporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -89,26 +92,42 @@ export function RecipeFormPage() {
     setRemoveImage(true)
   }
 
+  async function handleImport() {
+    if (!importUrl.trim()) return
+
+    setImporting(true)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/import-recipe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: importUrl.trim() }),
+      })
+      const payload = (await response.json()) as ParsedRecipe & {
+        error?: string
+        image_base64?: string | null
+        image_content_type?: string | null
+      }
+      if (!response.ok) throw new Error(payload.error || 'Could not import this recipe.')
+
+      setForm(parsedRecipeToForm(payload))
+      if (payload.image_base64 && payload.image_content_type) {
+        setImageFile(base64ToImageFile(payload.image_base64, payload.image_content_type))
+        setRemoveImage(false)
+        setExistingImageUrl(null)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not import this recipe.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const displayedImageUrl = removeImage ? null : (imagePreview ?? existingImageUrl)
 
   function updateField<K extends keyof RecipeFormData>(key: K, value: RecipeFormData[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
-  }
-
-  function updateIngredient(index: number, patch: Partial<RecipeFormData['ingredients'][0]>) {
-    setForm((prev) => ({
-      ...prev,
-      ingredients: prev.ingredients.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    }))
-  }
-
-  function updateInstruction(index: number, value: string) {
-    setForm((prev) => ({
-      ...prev,
-      instructions: prev.instructions.map((step, i) => (i === index ? value : step)),
-    }))
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -153,6 +172,28 @@ export function RecipeFormPage() {
             ← Cancel
           </Link>
 
+          {!isEdit && (
+            <section className="card">
+              <h2>Import from a link</h2>
+              <p className="muted import-hint">
+                Paste a recipe page, for example from Marmiton. The form fills in so you can edit it
+                before saving. The page needs to publish its recipe in a standard format.
+              </p>
+              <div className="import-row">
+                <input
+                  type="url"
+                  value={importUrl}
+                  onChange={(event) => setImportUrl(event.target.value)}
+                  placeholder="https://www.marmiton.org/recettes/..."
+                  aria-label="Recipe link"
+                />
+                <Button type="button" variant="secondary" onClick={() => void handleImport()} disabled={importing}>
+                  {importing ? 'Importing…' : 'Import'}
+                </Button>
+              </div>
+            </section>
+          )}
+
           <section className="card">
             <h2>Photo</h2>
             <div className="image-upload">
@@ -176,7 +217,9 @@ export function RecipeFormPage() {
                     Remove photo
                   </Button>
                 )}
-                <p className="muted image-upload-hint">JPEG, PNG, WebP or GIF · max 5 MB</p>
+                <p className="muted image-upload-hint">
+                  JPEG, PNG, WebP or GIF · resized to 500×500 JPEG on save
+                </p>
               </div>
             </div>
           </section>
@@ -237,87 +280,10 @@ export function RecipeFormPage() {
           </section>
 
           <section className="card">
-            <div className="section-header">
-              <h2>Ingredients</h2>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() =>
-                  updateField('ingredients', [...form.ingredients, emptyIngredient()])
-                }
-              >
-                + Add ingredient
-              </Button>
-            </div>
-
-            {form.ingredients.map((item, index) => (
-              <div key={index} className="ingredient-row">
-                <label className="field">
-                  Name
-                  <input
-                    value={item.ingredient_name}
-                    onChange={(e) => updateIngredient(index, { ingredient_name: e.target.value })}
-                    placeholder="Tomato"
-                  />
-                </label>
-                <label className="field">
-                  Category
-                  <select
-                    value={item.ingredient_category}
-                    onChange={(e) =>
-                      updateIngredient(index, {
-                        ingredient_category: e.target.value as IngredientCategory,
-                      })
-                    }
-                  >
-                    {INGREDIENT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  Qty
-                  <input
-                    type="number"
-                    min={0}
-                    step="any"
-                    value={item.quantity_value}
-                    onChange={(e) =>
-                      updateIngredient(index, { quantity_value: Number(e.target.value) || 0 })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  Unit
-                  <select
-                    value={item.quantity_unit}
-                    onChange={(e) => updateIngredient(index, { quantity_unit: e.target.value })}
-                  >
-                    {QUANTITY_UNITS.map((unit) => (
-                      <option key={unit} value={unit}>
-                        {unit}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {form.ingredients.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      updateField(
-                        'ingredients',
-                        form.ingredients.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            ))}
+            <IngredientEditor
+              ingredients={form.ingredients}
+              onChange={(ingredients) => updateField('ingredients', ingredients)}
+            />
           </section>
 
           <section className="card">
@@ -332,31 +298,10 @@ export function RecipeFormPage() {
               </Button>
             </div>
 
-            {form.instructions.map((step, index) => (
-              <div key={index} className="instruction-row">
-                <span className="step-number">{index + 1}.</span>
-                <textarea
-                  value={step}
-                  onChange={(e) => updateInstruction(index, e.target.value)}
-                  placeholder="Describe this step…"
-                  rows={2}
-                />
-                {form.instructions.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      updateField(
-                        'instructions',
-                        form.instructions.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            ))}
+            <InstructionEditor
+              steps={form.instructions}
+              onChange={(instructions) => updateField('instructions', instructions)}
+            />
           </section>
 
           <div className="form-actions">
@@ -368,4 +313,14 @@ export function RecipeFormPage() {
       )}
     </Layout>
   )
+}
+
+function base64ToImageFile(base64: string, contentType: string): File {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  const extension = contentType.split('/')[1] || 'jpg'
+  return new File([bytes], `imported.${extension}`, { type: contentType })
 }

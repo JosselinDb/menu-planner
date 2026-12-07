@@ -12,7 +12,19 @@ export async function findOrCreateIngredient(
     .ilike('name', trimmed)
     .maybeSingle()
 
-  if (existing) return existing as Ingredient
+  if (existing) {
+    if (existing.category !== category) {
+      const { data: updated, error } = await supabase
+        .from('ingredients')
+        .update({ category })
+        .eq('id', existing.id)
+        .select()
+        .single()
+      if (error) throw error
+      return updated as Ingredient
+    }
+    return existing as Ingredient
+  }
 
   const { data, error } = await supabase
     .from('ingredients')
@@ -32,6 +44,32 @@ export async function fetchIngredients(): Promise<Ingredient[]> {
 
   if (error) throw error
   return (data ?? []) as Ingredient[]
+}
+
+export async function updateIngredient(
+  id: string,
+  updates: { name?: string; category?: IngredientCategory },
+): Promise<Ingredient> {
+  const payload: { name?: string; category?: IngredientCategory } = {}
+  if (updates.name !== undefined) {
+    const name = updates.name.trim()
+    if (!name) throw new Error('Ingredient name cannot be empty.')
+    payload.name = name
+  }
+  if (updates.category !== undefined) payload.category = updates.category
+
+  const { data, error } = await supabase
+    .from('ingredients')
+    .update(payload)
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) {
+    if (error.code === '23505') throw new Error('An ingredient with that name already exists.')
+    throw error
+  }
+  return data as Ingredient
 }
 
 export async function searchIngredients(query: string): Promise<Ingredient[]> {

@@ -1,11 +1,12 @@
 import { supabase } from '../supabase'
 import { deleteRecipeImageByUrl, uploadRecipeImage } from './storage'
 import { findOrCreateIngredient } from './ingredients'
-import type {
-  Recipe,
-  RecipeFormData,
-  RecipeImageInput,
-  RecipeWithDetails,
+import {
+  normalizeIngredientCategory,
+  type Recipe,
+  type RecipeFormData,
+  type RecipeImageInput,
+  type RecipeWithDetails,
 } from '../types'
 
 const recipeSelect = `
@@ -139,6 +140,7 @@ async function saveRecipeRelations(recipeId: string, form: RecipeFormData): Prom
       quantity_value: item.quantity_value,
       quantity_unit: item.quantity_unit,
       sort_order: i,
+      section: item.section.trim(),
     })
   }
 
@@ -171,9 +173,10 @@ export function recipeToFormData(recipe: RecipeWithDetails): RecipeFormData {
     servings: recipe.servings,
     ingredients: recipe.recipe_ingredients.map((ri) => ({
       ingredient_name: ri.ingredient?.name ?? '',
-      ingredient_category: ri.ingredient?.category ?? 'other',
+      ingredient_category: normalizeIngredientCategory(ri.ingredient?.category ?? 'other'),
       quantity_value: Number(ri.quantity_value),
       quantity_unit: ri.quantity_unit,
+      section: ri.section ?? '',
     })),
     instructions: recipe.recipe_instructions.map((i) => i.instruction_text),
   }

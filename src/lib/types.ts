@@ -1,15 +1,43 @@
 export const INGREDIENT_CATEGORIES = [
   'produce',
+  'herbs_spices',
+  'condiments',
+  'starches',
+  'baking',
   'dairy',
   'meat',
   'fish',
-  'pantry',
-  'spices',
   'frozen',
   'other',
 ] as const
 
 export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number]
+
+const INGREDIENT_CATEGORY_LABELS: Record<IngredientCategory, string> = {
+  produce: 'Produce',
+  herbs_spices: 'Herbs & spices',
+  condiments: 'Condiments',
+  starches: 'Starches',
+  baking: 'Baking',
+  dairy: 'Dairy',
+  meat: 'Meat',
+  fish: 'Fish',
+  frozen: 'Frozen',
+  other: 'Other',
+}
+
+export function normalizeIngredientCategory(category: string): IngredientCategory {
+  if (category === 'spices') return 'herbs_spices'
+  if (category === 'pantry') return 'condiments'
+  if ((INGREDIENT_CATEGORIES as readonly string[]).includes(category)) {
+    return category as IngredientCategory
+  }
+  return 'other'
+}
+
+export function ingredientCategoryLabel(category: string): string {
+  return INGREDIENT_CATEGORY_LABELS[normalizeIngredientCategory(category)]
+}
 
 export const QUANTITY_UNITS = [
   'g',
@@ -61,6 +89,7 @@ export interface RecipeIngredient {
   quantity_value: number
   quantity_unit: string
   sort_order: number
+  section: string
   ingredient?: Ingredient
 }
 
@@ -100,6 +129,7 @@ export interface RecipeIngredientInput {
   ingredient_category: IngredientCategory
   quantity_value: number
   quantity_unit: string
+  section: string
 }
 
 export interface RecipeFormData {
@@ -110,6 +140,16 @@ export interface RecipeFormData {
   servings: number
   ingredients: RecipeIngredientInput[]
   instructions: string[]
+}
+
+export function groupBySection<T extends { section: string }>(items: T[]) {
+  const groups: { section: string; start: number; items: T[] }[] = []
+  items.forEach((item, index) => {
+    const last = groups[groups.length - 1]
+    if (last && last.section === item.section) last.items.push(item)
+    else groups.push({ section: item.section, start: index, items: [item] })
+  })
+  return groups
 }
 
 export function scaleQuantity(value: number, fromServings: number, toServings: number): number {

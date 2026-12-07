@@ -16,6 +16,7 @@ import {
   replaceMenuSlot,
 } from '../lib/api/menu'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { RecipeImage } from '../components/RecipeImage'
 import { formatDuration, type MenuItem } from '../lib/types'
 
 const MENU_SIZE = 7
@@ -125,7 +126,12 @@ export function MenuPage() {
         {items.map((item, index) => (
           <li key={item.id} className="card menu-item">
             <div className="menu-item-header">
-              <div>
+              {item.recipe && (
+                <Link to={`/recipes/${item.recipe.id}`} className="menu-recipe-thumb" aria-hidden>
+                  <RecipeImage src={item.recipe.image_url} alt="" variant="thumb" />
+                </Link>
+              )}
+              <div className="menu-item-copy">
                 <p className="menu-day">
                   {item.menu_date
                     ? new Date(item.menu_date + 'T12:00:00').toLocaleDateString(undefined, {
