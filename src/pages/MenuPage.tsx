@@ -161,11 +161,6 @@ export function MenuPage() {
             }}
           />
         </div>
-        {strategy === 'weighted' && (
-          <p className="muted">
-            <Link to="/weights">Set the weights a and b</Link>
-          </p>
-        )}
         <Button onClick={handleGenerate} disabled={busy || count < 1}>
           {busy ? 'Working…' : items.length ? 'Regenerate menu' : 'Generate menu'}
         </Button>

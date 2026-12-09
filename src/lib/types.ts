@@ -44,6 +44,16 @@ export function ingredientCategoryOrder(category: string): number {
   return index === -1 ? INGREDIENT_CATEGORIES.length : index
 }
 
+export function normalizeIngredientName(name: string): string {
+  return name.trim().toLocaleLowerCase('fr')
+}
+
+export function formatIngredientName(name: string): string {
+  const normalized = normalizeIngredientName(name)
+  if (!normalized) return ''
+  return normalized.charAt(0).toLocaleUpperCase('fr') + normalized.slice(1)
+}
+
 export const QUANTITY_UNITS = [
   'g',
   'kg',

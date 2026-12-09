@@ -1,10 +1,11 @@
 import { supabase } from '../supabase'
-import type { ShoppingListItem } from '../types'
-import { findIngredientByName } from './ingredients'
+import { normalizeIngredientName, type ShoppingListItem } from '../types'
+import { ensureIngredientNamesLowercase, findIngredientByName } from './ingredients'
 
 const selectWithIngredient = '*, ingredient:ingredients (*)'
 
 export async function fetchShoppingList(): Promise<ShoppingListItem[]> {
+  void ensureIngredientNamesLowercase().catch(() => {})
   const { data, error } = await supabase
     .from('shopping_list_items')
     .select(selectWithIngredient)
@@ -20,7 +21,8 @@ export async function addShoppingItem(
   quantityValue: number,
   quantityUnit: string,
 ): Promise<void> {
-  const trimmed = name.trim()
+  const trimmed = normalizeIngredientName(name)
+  if (!trimmed) return
   const ingredient = await findIngredientByName(trimmed)
 
   let existingQuery = supabase

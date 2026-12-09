@@ -8,11 +8,13 @@ import {
   SetupBanner,
 } from '../components/Layout'
 import { addRecipeToMenu } from '../lib/api/menu'
+import { addMenuIngredientsToShoppingList } from '../lib/api/shoppingList'
 import { deleteRecipe, fetchRecipe, incrementTimesCooked, setRecipeRating } from '../lib/api/recipes'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { RecipeImage } from '../components/RecipeImage'
 import {
   formatDuration,
+  formatIngredientName,
   formatQuantity,
   groupBySection,
   ingredientCategoryLabel,
@@ -33,6 +35,7 @@ export function RecipeDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [cooking, setCooking] = useState(false)
   const [addingToMenu, setAddingToMenu] = useState(false)
+  const [addingToList, setAddingToList] = useState(false)
   const [menuNotice, setMenuNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -90,6 +93,36 @@ export function RecipeDetailPage() {
     }
   }
 
+  async function handleAddToShoppingList() {
+    if (!recipe) return
+    const items = recipe.recipe_ingredients.flatMap((ri) =>
+      ri.ingredient
+        ? [
+            {
+              name: ri.ingredient.name,
+              quantity_value: scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),
+              quantity_unit: ri.quantity_unit,
+            },
+          ]
+        : [],
+    )
+    if (!items.length) {
+      setError('This recipe has no ingredients to add.')
+      return
+    }
+
+    setAddingToList(true)
+    setMenuNotice(null)
+    try {
+      await addMenuIngredientsToShoppingList(items)
+      setMenuNotice('Added to the shopping list.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add to the shopping list')
+    } finally {
+      setAddingToList(false)
+    }
+  }
+
   async function handleDelete() {
     if (!recipe || !window.confirm(`Delete "${recipe.name}"?`)) return
     setDeleting(true)
@@ -110,6 +143,14 @@ export function RecipeDetailPage() {
           <div className="header-actions">
             <Button type="button" variant="secondary" onClick={() => void handleAddToMenu()} disabled={addingToMenu}>
               {addingToMenu ? 'Adding…' : 'Add to menu'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void handleAddToShoppingList()}
+              disabled={addingToList}
+            >
+              {addingToList ? 'Adding…' : 'Add to shopping list'}
             </Button>
             <Link to={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
               Edit
@@ -215,7 +256,9 @@ export function RecipeDetailPage() {
                         <ul className="ingredient-list">
                           {categoryGroup.items.map((ri) => (
                             <li key={ri.id}>
-                              <span>{ri.ingredient?.name ?? 'Unknown'}</span>
+                              <span>
+                                {ri.ingredient?.name ? formatIngredientName(ri.ingredient.name) : 'Unknown'}
+                              </span>
                               <span className="quantity">
                                 {formatQuantity(
                                   scaleQuantity(Number(ri.quantity_value), recipe.servings, servings),

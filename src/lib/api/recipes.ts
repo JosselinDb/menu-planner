@@ -1,7 +1,8 @@
 import { supabase } from '../supabase'
 import { deleteRecipeImageByUrl, uploadRecipeImage } from './storage'
-import { deleteUnusedIngredients, findOrCreateIngredient } from './ingredients'
+import { deleteUnusedIngredients, ensureIngredientNamesLowercase, findOrCreateIngredient } from './ingredients'
 import {
+  formatIngredientName,
   normalizeIngredientCategory,
   type Recipe,
   type RecipeFormData,
@@ -33,6 +34,7 @@ export async function fetchRecipes(): Promise<Recipe[]> {
 }
 
 export async function fetchRecipe(id: string): Promise<RecipeWithDetails> {
+  void ensureIngredientNamesLowercase().catch(() => {})
   const { data, error } = await supabase
     .from('recipes')
     .select(recipeSelect)
@@ -231,7 +233,7 @@ export function recipeToFormData(recipe: RecipeWithDetails): RecipeFormData {
     cook_duration_minutes: recipe.cook_duration_minutes,
     servings: recipe.servings,
     ingredients: recipe.recipe_ingredients.map((ri) => ({
-      ingredient_name: ri.ingredient?.name ?? '',
+      ingredient_name: ri.ingredient?.name ? formatIngredientName(ri.ingredient.name) : '',
       ingredient_category: normalizeIngredientCategory(ri.ingredient?.category ?? 'other'),
       quantity_value: Number(ri.quantity_value),
       quantity_unit: ri.quantity_unit,

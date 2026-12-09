@@ -19,6 +19,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import {
   INGREDIENT_CATEGORIES,
   QUANTITY_UNITS,
+  formatIngredientName,
   formatQuantity,
   ingredientCategoryLabel,
   normalizeIngredientCategory,
@@ -251,7 +252,8 @@ function ShoppingRow({
 }
 
 function itemName(item: ShoppingListItem): string {
-  return item.ingredient?.name ?? item.custom_name ?? 'Unknown'
+  const name = item.ingredient?.name ?? item.custom_name
+  return name ? formatIngredientName(name) : 'Unknown'
 }
 
 function itemCategory(item: ShoppingListItem): IngredientCategory {

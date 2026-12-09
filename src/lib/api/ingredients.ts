@@ -1,16 +1,61 @@
 import { supabase } from '../supabase'
-import type { Ingredient, IngredientCategory } from '../types'
+import { normalizeIngredientName, type Ingredient, type IngredientCategory } from '../types'
 
-export async function findIngredientByName(name: string): Promise<Ingredient | null> {
-  const trimmed = name.trim()
-  if (!trimmed) return null
+let lowercaseNamesPromise: Promise<void> | null = null
 
-  const { data, error } = await supabase.from('ingredients').select('*').ilike('name', trimmed).limit(10)
+export function ensureIngredientNamesLowercase(): Promise<void> {
+  lowercaseNamesPromise ??= lowercaseStoredIngredientNames().catch((error) => {
+    lowercaseNamesPromise = null
+    throw error
+  })
+  return lowercaseNamesPromise
+}
+
+async function lowercaseStoredIngredientNames(): Promise<void> {
+  const { data, error } = await supabase.from('ingredients').select('id, name')
   if (error) throw error
 
-  const match = (data ?? []).find(
-    (ingredient) => ingredient.name.toLowerCase() === trimmed.toLowerCase(),
+  const pending = (data ?? []).filter((row) => {
+    const stored = normalizeIngredientName(row.name)
+    return stored.length > 0 && row.name !== stored
+  })
+
+  await Promise.all(
+    pending.map((row) =>
+      supabase.from('ingredients').update({ name: normalizeIngredientName(row.name) }).eq('id', row.id),
+    ),
   )
+
+  const { data: customRows, error: customError } = await supabase
+    .from('shopping_list_items')
+    .select('id, custom_name')
+    .not('custom_name', 'is', null)
+
+  if (customError) return
+
+  const customPending = (customRows ?? []).filter((row) => {
+    const stored = normalizeIngredientName(row.custom_name ?? '')
+    return stored.length > 0 && row.custom_name !== stored
+  })
+
+  await Promise.all(
+    customPending.map((row) =>
+      supabase
+        .from('shopping_list_items')
+        .update({ custom_name: normalizeIngredientName(row.custom_name ?? '') })
+        .eq('id', row.id),
+    ),
+  )
+}
+
+export async function findIngredientByName(name: string): Promise<Ingredient | null> {
+  const stored = normalizeIngredientName(name)
+  if (!stored) return null
+
+  const { data, error } = await supabase.from('ingredients').select('*').ilike('name', stored).limit(10)
+  if (error) throw error
+
+  const match = (data ?? []).find((ingredient) => normalizeIngredientName(ingredient.name) === stored)
   return (match as Ingredient | undefined) ?? null
 }
 
@@ -18,30 +63,36 @@ export async function findOrCreateIngredient(
   name: string,
   category: IngredientCategory,
 ): Promise<Ingredient> {
-  const trimmed = name.trim()
-  const { data: existing } = await supabase
+  const stored = normalizeIngredientName(name)
+  if (!stored) throw new Error('Ingredient name cannot be empty.')
+
+  const { data: existing, error: lookupError } = await supabase
     .from('ingredients')
     .select('*')
-    .ilike('name', trimmed)
+    .ilike('name', stored)
     .maybeSingle()
 
+  if (lookupError) throw lookupError
+
   if (existing) {
-    if (existing.category !== category) {
-      const { data: updated, error } = await supabase
-        .from('ingredients')
-        .update({ category })
-        .eq('id', existing.id)
-        .select()
-        .single()
-      if (error) throw error
-      return updated as Ingredient
-    }
-    return existing as Ingredient
+    const patch: { name?: string; category?: IngredientCategory } = {}
+    if (existing.name !== stored) patch.name = stored
+    if (existing.category !== category) patch.category = category
+    if (Object.keys(patch).length === 0) return existing as Ingredient
+
+    const { data: updated, error } = await supabase
+      .from('ingredients')
+      .update(patch)
+      .eq('id', existing.id)
+      .select()
+      .single()
+    if (error) throw error
+    return updated as Ingredient
   }
 
   const { data, error } = await supabase
     .from('ingredients')
-    .insert({ name: trimmed, category })
+    .insert({ name: stored, category })
     .select()
     .single()
 
@@ -50,6 +101,7 @@ export async function findOrCreateIngredient(
 }
 
 export async function fetchIngredients(): Promise<Ingredient[]> {
+  void ensureIngredientNamesLowercase().catch(() => {})
   const { data, error } = await supabase
     .from('ingredients')
     .select('*')
@@ -65,7 +117,7 @@ export async function updateIngredient(
 ): Promise<Ingredient> {
   const payload: { name?: string; category?: IngredientCategory } = {}
   if (updates.name !== undefined) {
-    const name = updates.name.trim()
+    const name = normalizeIngredientName(updates.name)
     if (!name) throw new Error('Ingredient name cannot be empty.')
     payload.name = name
   }

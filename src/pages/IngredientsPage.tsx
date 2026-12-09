@@ -10,8 +10,10 @@ import { fetchIngredients, updateIngredient } from '../lib/api/ingredients'
 import { isSupabaseConfigured } from '../lib/supabase'
 import {
   INGREDIENT_CATEGORIES,
+  formatIngredientName,
   ingredientCategoryLabel,
   normalizeIngredientCategory,
+  normalizeIngredientName,
   type Ingredient,
   type IngredientCategory,
 } from '../lib/types'
@@ -83,11 +85,11 @@ function IngredientRow({
   onSaved: (ingredient: Ingredient) => void
   onError: (message: string) => void
 }) {
-  const [name, setName] = useState(ingredient.name)
+  const [name, setName] = useState(formatIngredientName(ingredient.name))
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    setName(ingredient.name)
+    setName(formatIngredientName(ingredient.name))
   }, [ingredient.name])
 
   async function save(updates: { name?: string; category?: IngredientCategory }) {
@@ -96,7 +98,7 @@ function IngredientRow({
     try {
       onSaved(await updateIngredient(ingredient.id, updates))
     } catch (err) {
-      setName(ingredient.name)
+      setName(formatIngredientName(ingredient.name))
       onError(err instanceof Error ? err.message : 'Failed to update ingredient')
     } finally {
       setSaving(false)
@@ -104,20 +106,19 @@ function IngredientRow({
   }
 
   function saveName() {
-    const trimmed = name.trim()
-    if (!trimmed) {
-      setName(ingredient.name)
+    const stored = normalizeIngredientName(name)
+    if (!stored || stored === normalizeIngredientName(ingredient.name)) {
+      setName(formatIngredientName(ingredient.name))
       return
     }
-    if (trimmed === ingredient.name) return
-    void save({ name: trimmed })
+    void save({ name: stored })
   }
 
   return (
     <li className="catalog-row">
       <input
         value={name}
-        aria-label={`Name for ${ingredient.name}`}
+        aria-label={`Name for ${formatIngredientName(ingredient.name)}`}
         disabled={saving}
         onChange={(event) => setName(event.target.value)}
         onBlur={saveName}
@@ -127,7 +128,7 @@ function IngredientRow({
       />
       <select
         value={normalizeIngredientCategory(ingredient.category)}
-        aria-label={`Category for ${ingredient.name}`}
+        aria-label={`Category for ${formatIngredientName(ingredient.name)}`}
         disabled={saving}
         onChange={(event) => void save({ category: event.target.value as IngredientCategory })}
       >
