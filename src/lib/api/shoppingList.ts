@@ -93,6 +93,15 @@ export async function removeShoppingItem(id: string): Promise<void> {
   if (error) throw error
 }
 
+export async function clearShoppingList(): Promise<void> {
+  const { error } = await supabase
+    .from('shopping_list_items')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000')
+
+  if (error) throw error
+}
+
 export async function clearCheckedItems(): Promise<void> {
   const { error } = await supabase
     .from('shopping_list_items')

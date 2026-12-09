@@ -10,6 +10,7 @@ import {
 import {
   addShoppingItem,
   clearCheckedItems,
+  clearShoppingList,
   fetchShoppingList,
   removeShoppingItem,
   updateShoppingItem,
@@ -124,6 +125,20 @@ export function ShoppingListPage() {
     }
   }
 
+  async function handleClear() {
+    if (!items.length) return
+    if (!window.confirm('Remove every item from the shopping list?')) return
+    setBusy(true)
+    try {
+      await clearShoppingList()
+      setItems([])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear the shopping list')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleClearChecked() {
     setBusy(true)
     try {
@@ -156,6 +171,11 @@ export function ShoppingListPage() {
           {hasChecked && (
             <Button variant="ghost" onClick={handleClearChecked} disabled={busy}>
               Clear done
+            </Button>
+          )}
+          {items.length > 0 && (
+            <Button variant="ghost" onClick={() => void handleClear()} disabled={busy}>
+              Clear
             </Button>
           )}
         </div>
