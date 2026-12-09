@@ -72,10 +72,14 @@ create table if not exists menu_items (
 create index if not exists menu_items_sort_order_idx on menu_items (sort_order);
 
 -- Weights for scored menu generation. One shared row.
+-- cooked_weight and rating_weight are multiplied directly. Category weights
+-- multiply the number of distinct ingredients in that category.
 create table if not exists menu_weights (
   id integer primary key default 1 check (id = 1),
-  cooked_weight numeric not null default 1,
-  rating_weight numeric not null default 1
+  cooked_weight numeric not null default -1,
+  rating_weight numeric not null default 1,
+  category_weights jsonb not null default '{}'::jsonb,
+  direct_weights boolean not null default true
 );
 
 insert into menu_weights (id) values (1) on conflict (id) do nothing;

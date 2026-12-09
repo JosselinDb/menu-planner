@@ -1,12 +1,14 @@
 import { supabase } from '../supabase'
 import {
   DEFAULT_MENU_WEIGHTS,
+  emptyCategoryWeights,
   matchesRatingFilter,
   selectRecipes,
+  type CategoryWeights,
   type MenuStrategy,
   type MenuWeights,
 } from '../menuSelection'
-import type { MenuItem, RecipeWithDetails } from '../types'
+import { INGREDIENT_CATEGORIES, normalizeIngredientCategory, type IngredientCategory, type MenuItem, type RecipeWithDetails } from '../types'
 import { fetchRecipe } from './recipes'
 
 export type { MenuStrategy, MenuWeights }
@@ -32,9 +34,17 @@ export async function generateMenu(
     includeUnrated: true,
   },
 ): Promise<number> {
-  const { data: recipes, error: recipesError } = await supabase
-    .from('recipes')
-    .select('id, times_cooked, rating')
+  const { data: recipes, error: recipesError } = await supabase.from('recipes').select(`
+      id,
+      times_cooked,
+      rating,
+      recipe_ingredients (
+        ingredient:ingredients (
+          id,
+          category
+        )
+      )
+    `)
 
   if (recipesError) throw new Error(menuSetupError(recipesError.message))
   if (!recipes?.length) throw new Error('Add some recipes before generating a menu.')
@@ -45,6 +55,7 @@ export async function generateMenu(
       id: recipe.id as string,
       times_cooked: Number(recipe.times_cooked) || 0,
       rating: recipe.rating == null ? null : Number(recipe.rating),
+      ingredientCategories: ingredientCategoriesFromRecipe(recipe),
     }))
     .filter((recipe) =>
       matchesRatingFilter(recipe, ratingRange.min, ratingRange.max, ratingRange.includeUnrated !== false),
@@ -72,7 +83,11 @@ export async function generateMenu(
 }
 
 export async function fetchMenuWeights(): Promise<MenuWeights> {
-  const { data, error } = await supabase.from('menu_weights').select('cooked_weight, rating_weight').eq('id', 1).maybeSingle()
+  const { data, error } = await supabase
+    .from('menu_weights')
+    .select('cooked_weight, rating_weight, category_weights')
+    .eq('id', 1)
+    .maybeSingle()
 
   if (error) throw new Error(weightsSetupError(error.message))
   if (!data) return DEFAULT_MENU_WEIGHTS
@@ -80,6 +95,7 @@ export async function fetchMenuWeights(): Promise<MenuWeights> {
   return {
     cooked: Number(data.cooked_weight),
     rating: Number(data.rating_weight),
+    categories: categoryWeightsFromJson(data.category_weights),
   }
 }
 
@@ -88,9 +104,40 @@ export async function saveMenuWeights(weights: MenuWeights): Promise<void> {
     id: 1,
     cooked_weight: weights.cooked,
     rating_weight: weights.rating,
+    category_weights: weights.categories,
+    direct_weights: true,
   })
 
   if (error) throw new Error(weightsSetupError(error.message))
+}
+
+function categoryWeightsFromJson(value: unknown): CategoryWeights {
+  const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const weights = emptyCategoryWeights()
+  for (const category of INGREDIENT_CATEGORIES) {
+    const parsed = Number(source[category])
+    if (Number.isFinite(parsed)) weights[category] = parsed
+  }
+  return weights
+}
+
+function ingredientCategoriesFromRecipe(recipe: {
+  recipe_ingredients?: {
+    ingredient?: { id?: string; category?: string } | { id?: string; category?: string }[] | null
+  }[] | null
+}): Partial<Record<IngredientCategory, string[]>> {
+  const grouped: Partial<Record<IngredientCategory, string[]>> = {}
+  const seen = new Set<string>()
+  for (const line of recipe.recipe_ingredients ?? []) {
+    const ingredient = Array.isArray(line.ingredient) ? line.ingredient[0] : line.ingredient
+    if (!ingredient?.id || seen.has(ingredient.id)) continue
+    seen.add(ingredient.id)
+    const category = normalizeIngredientCategory(ingredient.category ?? 'other')
+    const ids = grouped[category] ?? []
+    ids.push(ingredient.id)
+    grouped[category] = ids
+  }
+  return grouped
 }
 
 function menuSetupError(message: string): string {
@@ -101,8 +148,13 @@ function menuSetupError(message: string): string {
 }
 
 function weightsSetupError(message: string): string {
-  if (message.includes('menu_weights') || message.includes('schema cache')) {
-    return 'Run supabase/migration-menu-weights.sql in the Supabase SQL editor, then try again.'
+  if (
+    message.includes('category_weights') ||
+    message.includes('direct_weights') ||
+    message.includes('menu_weights') ||
+    message.includes('schema cache')
+  ) {
+    return 'Run supabase/migration-menu-category-weights.sql in the Supabase SQL editor, then try again.'
   }
   return message
 }
