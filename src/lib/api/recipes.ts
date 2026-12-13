@@ -4,7 +4,7 @@ import { deleteUnusedIngredients, ensureIngredientNamesLowercase, findOrCreateIn
 import {
   formatIngredientName,
   normalizeIngredientCategory,
-  type Recipe,
+  type RecipeListItem,
   type RecipeFormData,
   type RecipeImageInput,
   type RecipeWithDetails,
@@ -19,18 +19,41 @@ const recipeSelect = `
   recipe_instructions (*)
 `
 
-export async function fetchRecipes(): Promise<Recipe[]> {
+export async function fetchRecipes(): Promise<RecipeListItem[]> {
   const { data, error } = await supabase
     .from('recipes')
-    .select('*')
+    .select(`
+      *,
+      recipe_ingredients (
+        ingredient:ingredients (
+          name
+        )
+      )
+    `)
     .order('name')
 
   if (error) throw error
-  return ((data ?? []) as Recipe[]).map((recipe) => ({
-    ...recipe,
-    rating: recipe.rating ?? null,
-    times_cooked: recipe.times_cooked ?? 0,
-  }))
+  return (data ?? []).map((recipe) => {
+    const names = new Set<string>()
+    for (const line of recipe.recipe_ingredients ?? []) {
+      const ingredient = Array.isArray(line.ingredient) ? line.ingredient[0] : line.ingredient
+      if (ingredient?.name) names.add(ingredient.name)
+    }
+    return {
+      id: recipe.id,
+      name: recipe.name,
+      source_link: recipe.source_link,
+      prep_duration_minutes: recipe.prep_duration_minutes,
+      cook_duration_minutes: recipe.cook_duration_minutes,
+      servings: recipe.servings,
+      image_url: recipe.image_url,
+      rating: recipe.rating ?? null,
+      times_cooked: recipe.times_cooked ?? 0,
+      created_at: recipe.created_at,
+      updated_at: recipe.updated_at,
+      ingredientNames: [...names],
+    }
+  })
 }
 
 export async function fetchRecipe(id: string): Promise<RecipeWithDetails> {

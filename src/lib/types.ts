@@ -117,6 +117,10 @@ export interface RecipeInstruction {
   instruction_text: string
 }
 
+export interface RecipeListItem extends Recipe {
+  ingredientNames: string[]
+}
+
 export interface RecipeWithDetails extends Recipe {
   recipe_ingredients: RecipeIngredient[]
   recipe_instructions: RecipeInstruction[]

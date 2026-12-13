@@ -256,6 +256,24 @@ code {
   flex-direction: column;
 }
 
+.recipe-card-media {
+  position: relative;
+}
+
+.recipe-card-rating {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #c2410c;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
 .recipe-card-row {
   align-items: center;
   justify-content: space-between;
@@ -620,7 +638,8 @@ code {
 .field textarea,
 .shopping-controls input,
 .shopping-controls select,
-.servings-control input {
+.servings-control input,
+.recipe-search input {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
@@ -846,6 +865,21 @@ code {
   margin-bottom: 0.75rem;
 }
 
+.recipe-search {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.recipe-search input {
+  width: 100%;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+}
+
 .recipe-filter-toolbar {
   display: flex;
   align-items: center;
@@ -868,6 +902,10 @@ code {
 }
 
 .recipe-sort select {
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.55rem;
+  background: white;
   color: var(--text);
   font: inherit;
   font-weight: 600;

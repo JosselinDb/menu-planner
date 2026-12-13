@@ -30,7 +30,14 @@ export function RecipeCard({
 
   return (
     <Link to={`/recipes/${recipe.id}`} className="recipe-card recipe-card-tile">
-      <RecipeImage src={recipe.image_url} alt="" variant="tile" />
+      <span className="recipe-card-media">
+        <RecipeImage src={recipe.image_url} alt="" variant="tile" />
+        {recipe.rating != null && (
+          <span className="recipe-card-rating" aria-label={`${recipe.rating} out of 5`}>
+            {'★'.repeat(recipe.rating)}
+          </span>
+        )}
+      </span>
       <h2 className="recipe-card-tile-title" title={recipe.name}>
         <span>{recipe.name}</span>
       </h2>

@@ -6,7 +6,7 @@ import { RecipeCard } from '../components/RecipeCard'
 import { fetchRecipes } from '../lib/api/recipes'
 import { matchesRatingFilter } from '../lib/menuSelection'
 import { isSupabaseConfigured } from '../lib/supabase'
-import type { Recipe } from '../lib/types'
+import type { Recipe, RecipeListItem } from '../lib/types'
 
 type RecipeSort = 'name' | 'rating-asc' | 'rating-desc' | 'cooked-asc' | 'cooked-desc'
 
@@ -18,16 +18,30 @@ const SORT_OPTIONS: { value: RecipeSort; label: string }[] = [
   { value: 'cooked-desc', label: 'Times cooked descending' },
 ]
 
+const FILTERS_KEY = 'menu-planner-recipe-filters'
+
+interface RecipeFilters {
+  sort: RecipeSort
+  minRating: number
+  maxRating: number
+  includeUnrated: boolean
+  cookedLower: number
+  cookedUpper: number | null
+  query: string
+}
+
 export function RecipesPage() {
-  const [recipes, setRecipes] = useState<Recipe[]>([])
+  const saved = loadRecipeFilters()
+  const [recipes, setRecipes] = useState<RecipeListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [minRating, setMinRating] = useState(1)
-  const [maxRating, setMaxRating] = useState(5)
-  const [includeUnrated, setIncludeUnrated] = useState(true)
-  const [cookedLower, setCookedLower] = useState(0)
-  const [cookedUpper, setCookedUpper] = useState<number | null>(null)
-  const [sort, setSort] = useState<RecipeSort>('name')
+  const [minRating, setMinRating] = useState(saved.minRating)
+  const [maxRating, setMaxRating] = useState(saved.maxRating)
+  const [includeUnrated, setIncludeUnrated] = useState(saved.includeUnrated)
+  const [cookedLower, setCookedLower] = useState(saved.cookedLower)
+  const [cookedUpper, setCookedUpper] = useState<number | null>(saved.cookedUpper)
+  const [sort, setSort] = useState<RecipeSort>(saved.sort)
+  const [query, setQuery] = useState(saved.query)
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -41,8 +55,13 @@ export function RecipesPage() {
       .finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    saveRecipeFilters({ sort, minRating, maxRating, includeUnrated, cookedLower, cookedUpper, query })
+  }, [sort, minRating, maxRating, includeUnrated, cookedLower, cookedUpper, query])
+
   const cookedCeiling = recipes.reduce((highest, recipe) => Math.max(highest, recipe.times_cooked ?? 0), 0)
   const cookedLimit = Math.min(cookedUpper ?? cookedCeiling, cookedCeiling)
+  const cookedFloor = Math.min(cookedLower, cookedLimit)
   const visible = recipes.filter((recipe) => {
     const cooked = recipe.times_cooked ?? 0
     return (
@@ -52,8 +71,9 @@ export function RecipesPage() {
         maxRating,
         includeUnrated,
       ) &&
-      cooked >= cookedLower &&
-      cooked <= cookedLimit
+      cooked >= cookedFloor &&
+      cooked <= cookedLimit &&
+      matchesQuery(recipe, query)
     )
   }).sort((a, b) => compareRecipes(a, b, sort))
 
@@ -73,6 +93,15 @@ export function RecipesPage() {
       )}
       {!loading && recipes.length > 0 && (
         <section className="card recipe-filters">
+          <label className="recipe-search">
+            Search
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Name or ingredient"
+              type="search"
+            />
+          </label>
           <div className="recipe-filter-toolbar">
             <p className="recipe-count">{recipes.length} recipes</p>
             <label className="recipe-sort">
@@ -102,7 +131,7 @@ export function RecipesPage() {
           <DualRange
             min={0}
             max={cookedCeiling}
-            lower={Math.min(cookedLower, cookedLimit)}
+            lower={cookedFloor}
             upper={cookedLimit}
             label="Times cooked"
             onChange={(lower, upper) => {
@@ -124,6 +153,67 @@ export function RecipesPage() {
       </ul>
     </Layout>
   )
+}
+
+function loadRecipeFilters(): RecipeFilters {
+  const defaults: RecipeFilters = {
+    sort: 'name',
+    minRating: 1,
+    maxRating: 5,
+    includeUnrated: true,
+    cookedLower: 0,
+    cookedUpper: null,
+    query: '',
+  }
+  try {
+    const raw = localStorage.getItem(FILTERS_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw) as Partial<RecipeFilters>
+    const sort = SORT_OPTIONS.some((option) => option.value === parsed.sort) ? parsed.sort! : defaults.sort
+    const minRating = clampRating(parsed.minRating, defaults.minRating)
+    const maxRating = clampRating(parsed.maxRating, defaults.maxRating)
+    return {
+      sort,
+      minRating: Math.min(minRating, maxRating),
+      maxRating: Math.max(minRating, maxRating),
+      includeUnrated: parsed.includeUnrated !== false,
+      cookedLower: finiteNumber(parsed.cookedLower, 0),
+      cookedUpper: parsed.cookedUpper == null ? null : finiteNumber(parsed.cookedUpper, 0),
+      query: typeof parsed.query === 'string' ? parsed.query : '',
+    }
+  } catch {
+    return defaults
+  }
+}
+
+function saveRecipeFilters(filters: RecipeFilters) {
+  try {
+    localStorage.setItem(FILTERS_KEY, JSON.stringify(filters))
+  } catch {
+    // The list still works if the browser refuses to store the filters.
+  }
+}
+
+function clampRating(value: unknown, fallback: number) {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1 || number > 5) return fallback
+  return number
+}
+
+function finiteNumber(value: unknown, fallback: number) {
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : fallback
+}
+
+function matchesQuery(recipe: RecipeListItem, query: string) {
+  const terms = foldSearch(query).split(/\s+/).filter(Boolean)
+  if (!terms.length) return true
+  const haystack = foldSearch([recipe.name, ...recipe.ingredientNames].join(' '))
+  return terms.every((term) => haystack.includes(term))
+}
+
+function foldSearch(value: string) {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr')
 }
 
 function compareRecipes(a: Recipe, b: Recipe, sort: RecipeSort): number {
