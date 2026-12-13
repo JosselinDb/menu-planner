@@ -8,6 +8,16 @@ import { matchesRatingFilter } from '../lib/menuSelection'
 import { isSupabaseConfigured } from '../lib/supabase'
 import type { Recipe } from '../lib/types'
 
+type RecipeSort = 'name' | 'rating-asc' | 'rating-desc' | 'cooked-asc' | 'cooked-desc'
+
+const SORT_OPTIONS: { value: RecipeSort; label: string }[] = [
+  { value: 'name', label: 'Alphabetical' },
+  { value: 'rating-asc', label: 'Rating ascending' },
+  { value: 'rating-desc', label: 'Rating descending' },
+  { value: 'cooked-asc', label: 'Times cooked ascending' },
+  { value: 'cooked-desc', label: 'Times cooked descending' },
+]
+
 export function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [loading, setLoading] = useState(true)
@@ -17,6 +27,7 @@ export function RecipesPage() {
   const [includeUnrated, setIncludeUnrated] = useState(true)
   const [cookedLower, setCookedLower] = useState(0)
   const [cookedUpper, setCookedUpper] = useState<number | null>(null)
+  const [sort, setSort] = useState<RecipeSort>('name')
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -44,7 +55,7 @@ export function RecipesPage() {
       cooked >= cookedLower &&
       cooked <= cookedLimit
     )
-  })
+  }).sort((a, b) => compareRecipes(a, b, sort))
 
   return (
     <Layout
@@ -62,6 +73,19 @@ export function RecipesPage() {
       )}
       {!loading && recipes.length > 0 && (
         <section className="card recipe-filters">
+          <div className="recipe-filter-toolbar">
+            <p className="recipe-count">{recipes.length} recipes</p>
+            <label className="recipe-sort">
+              Sort
+              <select value={sort} onChange={(event) => setSort(event.target.value as RecipeSort)}>
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="recipe-filter-row">
             <span className="dual-range-label">Rating</span>
             <RatingRange
@@ -100,4 +124,20 @@ export function RecipesPage() {
       </ul>
     </Layout>
   )
+}
+
+function compareRecipes(a: Recipe, b: Recipe, sort: RecipeSort): number {
+  const byName = a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })
+  if (sort === 'name') return byName
+
+  if (sort === 'rating-asc' || sort === 'rating-desc') {
+    if (a.rating == null && b.rating == null) return byName
+    if (a.rating == null) return 1
+    if (b.rating == null) return -1
+    const direction = sort === 'rating-asc' ? 1 : -1
+    return (a.rating - b.rating) * direction || byName
+  }
+
+  const direction = sort === 'cooked-asc' ? 1 : -1
+  return ((a.times_cooked ?? 0) - (b.times_cooked ?? 0)) * direction || byName
 }
